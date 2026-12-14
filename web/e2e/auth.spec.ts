@@ -15,7 +15,7 @@ test('the header offers sign-in once the auth state is known', async ({ page }) 
 test('"Add me" opens sign-up and "Sign me in" opens sign-in', async ({ page }) => {
   await page.getByRole('button', { name: 'Add me' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Join the sample size');
+  await expect(dialog).toHaveAccessibleName('Your Dashboardius account');
   await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await expect(dialog.getByLabel('Name (optional)')).toBeVisible();
   await expect(dialog.getByLabel('Password')).toHaveAttribute('autocomplete', 'new-password');
@@ -23,7 +23,7 @@ test('"Add me" opens sign-up and "Sign me in" opens sign-in', async ({ page }) =
   await expect(dialog).toBeHidden();
 
   await page.getByRole('button', { name: 'Sign me in' }).click();
-  await expect(dialog).toContainText('Welcome back');
+  await expect(dialog).toHaveAccessibleName('Your Dashboardius account');
   await expect(dialog.getByLabel('Name (optional)')).toBeHidden();
   await expect(dialog.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password');
 });
@@ -58,6 +58,7 @@ test('sign-in, sign-up and password recovery keep the entered address', async ({
   await email.fill('someone@example.invalid');
 
   await dialog.getByRole('button', { name: 'Create an account', exact: true }).click();
+  await expect(dialog).toHaveAccessibleName('Your Dashboardius account');
   await expect(dialog.getByLabel('Name (optional)')).toBeVisible();
   await expect(email).toHaveValue('someone@example.invalid');
 
@@ -91,6 +92,74 @@ test('Escape dismisses sign-in and returns keyboard focus to the board action', 
   await expect(page.getByRole('heading', { name: 'Product pulse' })).toBeVisible();
 });
 
+test('email sign-in keeps the dialog open until a rejected request settles', async ({ page }) => {
+  const started = Promise.withResolvers<void>();
+  const reject = Promise.withResolvers<void>();
+  await page.route(
+    'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?*',
+    async (route) => {
+      started.resolve();
+      await reject.promise;
+      await route.fulfill({
+        status: 400,
+        json: { error: { message: 'INVALID_LOGIN_CREDENTIALS' } },
+      });
+    },
+  );
+
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email address').fill('someone@example.invalid');
+  await dialog.getByLabel('Password').fill('fixture-password');
+  try {
+    await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await started.promise;
+
+    await expect(dialog.getByRole('button', { name: 'Close sign-in' })).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await page.locator('.p-dialog-mask').click({ position: { x: 2, y: 2 } });
+    await expect(dialog).toBeVisible();
+  } finally {
+    reject.resolve();
+  }
+
+  await expect(dialog.getByText('Check your email and password and try again.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close sign-in' })).toBeEnabled();
+  await page.locator('.p-dialog-mask').click({ position: { x: 2, y: 2 } });
+  await expect(dialog).toBeHidden();
+});
+
+test('Google redirect keeps the dialog open while Firebase validates the site', async ({
+  page,
+}) => {
+  const started = Promise.withResolvers<void>();
+  const reject = Promise.withResolvers<void>();
+  await page.route('https://identitytoolkit.googleapis.com/v1/projects?*', async (route) => {
+    started.resolve();
+    await reject.promise;
+    await route.fulfill({ json: { authorizedDomains: [] } });
+  });
+
+  const opener = page.getByRole('button', { name: 'Sign in', exact: true });
+  await opener.click();
+  const dialog = page.getByRole('dialog');
+  try {
+    await dialog.getByRole('button', { name: 'Continue with Google' }).click();
+    await started.promise;
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Close sign-in' })).toBeHidden();
+  } finally {
+    reject.resolve();
+  }
+
+  await expect(dialog.getByText('Couldn’t sign you in. Try again.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close sign-in' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 test('email sign-up sends the optional name and dismisses sign-in on success', async ({ page }) => {
   const localId = 'fixture-dashboardius-user';
   const email = 'someone@example.invalid';
@@ -103,6 +172,8 @@ test('email sign-up sends the optional name and dismisses sign-in on success', a
     exp: now + 3600,
     firebase: { sign_in_provider: 'password' },
   })}.fixture`;
+  const updatingProfile = Promise.withResolvers<void>();
+  const finishProfile = Promise.withResolvers<void>();
   let profileName: string | undefined;
   await page.route('https://identitytoolkit.googleapis.com/**', async (route) => {
     const operation = new URL(route.request().url()).pathname;
@@ -112,6 +183,8 @@ test('email sign-up sends the optional name and dismisses sign-in on success', a
       });
     } else if (operation.endsWith('/accounts:update')) {
       profileName = route.request().postDataJSON().displayName;
+      updatingProfile.resolve();
+      await finishProfile.promise;
       await route.fulfill({ json: { localId, email, displayName: profileName } });
     } else if (operation.endsWith('/accounts:lookup')) {
       await route.fulfill({ json: { users: [{ localId, email, displayName: profileName }] } });
@@ -125,7 +198,15 @@ test('email sign-up sends the optional name and dismisses sign-in on success', a
   await dialog.getByLabel('Email address').fill(email);
   await dialog.getByLabel('Password').fill('fixture-password');
   await dialog.getByLabel('Name (optional)').fill(displayName);
-  await dialog.getByRole('button', { name: 'Create account', exact: true }).click();
+  try {
+    await dialog.getByRole('button', { name: 'Create account', exact: true }).click();
+    await updatingProfile.promise;
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Close sign-in' })).toBeHidden();
+  } finally {
+    finishProfile.resolve();
+  }
 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();

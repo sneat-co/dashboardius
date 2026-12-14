@@ -53,9 +53,11 @@ export class AuthService {
     void this.auth().catch(() => this.status.set('signed-out'));
   }
 
-  async signInWithGoogle(): Promise<void> {
+  async signInWithGoogle(signal: AbortSignal): Promise<void> {
     await this.attempt(async (auth) => {
       const { GoogleAuthProvider, signInWithRedirect } = await import('firebase/auth');
+      await auth.authStateReady();
+      signal.throwIfAborted();
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       // Redirect rather than popup: the fleet's Safari/iOS finding is that a
@@ -65,9 +67,15 @@ export class AuthService {
     });
   }
 
-  async signUpWithEmail(email: string, password: string, displayName?: string): Promise<void> {
+  async signUpWithEmail(
+    email: string,
+    password: string,
+    displayName: string | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
     return this.attempt(async (auth) => {
       const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+      signal.throwIfAborted();
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       if (displayName?.trim()) {
         await updateProfile(credential.user, { displayName: displayName.trim() });
@@ -76,17 +84,19 @@ export class AuthService {
     });
   }
 
-  async signInWithEmail(email: string, password: string): Promise<void> {
+  async signInWithEmail(email: string, password: string, signal: AbortSignal): Promise<void> {
     return this.attempt(async (auth) => {
       const { signInWithEmailAndPassword } = await import('firebase/auth');
+      signal.throwIfAborted();
       const credential = await signInWithEmailAndPassword(auth, email, password);
       this.publish(credential.user);
     });
   }
 
-  async sendResetEmail(email: string): Promise<void> {
+  async sendResetEmail(email: string, signal: AbortSignal): Promise<void> {
     return this.attempt(async (auth) => {
       const { sendPasswordResetEmail } = await import('firebase/auth');
+      signal.throwIfAborted();
       await sendPasswordResetEmail(auth, email);
     });
   }
@@ -104,7 +114,6 @@ export class AuthService {
   }
 
   private async attempt(fn: (auth: Auth) => Promise<void>): Promise<void> {
-    // The dialog can be dismissed while Firebase still owns the attempt.
     if (this.busy) throw new Error('An authentication attempt is still in progress.');
     this.busy = true;
     this.error.set(null);
