@@ -1,6 +1,6 @@
 import { DOCUMENT, ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal } from '@angular/core';
 
-import { AuthDialogComponent, AuthIntent } from '../../auth/auth-dialog.component';
+import { AuthDialogComponent, type AuthIntent } from '../../auth/auth-dialog.component';
 import { AuthService } from '../../auth/auth.service';
 import { DashboardStore } from '../state/dashboard-store';
 import { commandById } from '../state/command-catalog';
@@ -115,7 +115,7 @@ import { SiteFooterComponent } from './site-footer.component';
     <!-- Deferred: PrimeNG's Dialog and the sign-in form are ~80 kB that a
          visitor who never signs in should not download to look at a board. -->
     @defer (when authRequested()) {
-      <db-auth-dialog [(open)]="authOpen" [(intent)]="authIntent" (closed)="onAuthClosed()" />
+      <db-auth-dialog [(open)]="authOpen" [intent]="authIntent()" (closed)="onAuthClosed()" />
     }
   `,
   styles: `

@@ -23,9 +23,8 @@ export interface AuthUser {
  * than flashing "Sign in" at somebody who is already signed in.
  *
  * There is no second identity system here. This is the same `sneat-eur3-1`
- * project, and the same modular `firebase/auth` SDK the Sneat libraries use —
- * what is not reused is `@sneat/auth-ui`, whose login screens are built out of
- * Ionic components that this PrimeNG application does not have.
+ * project and modular `firebase/auth` SDK the Sneat libraries use. The sign-in
+ * component calls these methods and renders feedback for its own attempts.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -34,7 +33,7 @@ export class AuthService {
 
   readonly status = signal<AuthStatus>('unknown');
   readonly user = signal<AuthUser | null>(null);
-  readonly busy = signal(false);
+  private busy = false;
   readonly error = signal<string | null>(null);
 
   readonly signedIn = computed(() => this.status() === 'signed-in');
@@ -66,7 +65,7 @@ export class AuthService {
     });
   }
 
-  async signUpWithEmail(email: string, password: string, displayName?: string): Promise<boolean> {
+  async signUpWithEmail(email: string, password: string, displayName?: string): Promise<void> {
     return this.attempt(async (auth) => {
       const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
       const credential = await createUserWithEmailAndPassword(auth, email, password);
@@ -77,7 +76,7 @@ export class AuthService {
     });
   }
 
-  async signInWithEmail(email: string, password: string): Promise<boolean> {
+  async signInWithEmail(email: string, password: string): Promise<void> {
     return this.attempt(async (auth) => {
       const { signInWithEmailAndPassword } = await import('firebase/auth');
       const credential = await signInWithEmailAndPassword(auth, email, password);
@@ -85,7 +84,7 @@ export class AuthService {
     });
   }
 
-  async sendResetEmail(email: string): Promise<boolean> {
+  async sendResetEmail(email: string): Promise<void> {
     return this.attempt(async (auth) => {
       const { sendPasswordResetEmail } = await import('firebase/auth');
       await sendPasswordResetEmail(auth, email);
@@ -93,28 +92,26 @@ export class AuthService {
   }
 
   async signOut(): Promise<void> {
-    await this.attempt(async (auth) => {
-      const { signOut } = await import('firebase/auth');
-      await signOut(auth);
-      this.publish(null);
-    });
+    try {
+      await this.attempt(async (auth) => {
+        const { signOut } = await import('firebase/auth');
+        await signOut(auth);
+        this.publish(null);
+      });
+    } catch (err) {
+      this.error.set(readableAuthError(err));
+    }
   }
 
-  clearError(): void {
-    this.error.set(null);
-  }
-
-  private async attempt(fn: (auth: Auth) => Promise<void>): Promise<boolean> {
-    this.busy.set(true);
+  private async attempt(fn: (auth: Auth) => Promise<void>): Promise<void> {
+    // The dialog can be dismissed while Firebase still owns the attempt.
+    if (this.busy) throw new Error('An authentication attempt is still in progress.');
+    this.busy = true;
     this.error.set(null);
     try {
       await fn(await this.auth());
-      return true;
-    } catch (err) {
-      this.error.set(readableAuthError(err));
-      return false;
     } finally {
-      this.busy.set(false);
+      this.busy = false;
     }
   }
 
