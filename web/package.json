@@ -30,6 +30,7 @@
     "@angular/router": "22.3.3",
     "@angular/ssr": "22.3.1",
     "@primeuix/themes": "3.1.1",
+    "@sneat/auth-ui": "0.27.61",
     "ag-grid-community": "36.3.0",
     "chart.js": "4.6.3",
     "firebase": "12.19.0",

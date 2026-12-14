@@ -23,9 +23,8 @@ export interface AuthUser {
  * than flashing "Sign in" at somebody who is already signed in.
  *
  * There is no second identity system here. This is the same `sneat-eur3-1`
- * project, and the same modular `firebase/auth` SDK the Sneat libraries use —
- * what is not reused is `@sneat/auth-ui`, whose login screens are built out of
- * Ionic components that this PrimeNG application does not have.
+ * project and modular `firebase/auth` SDK the Sneat libraries use. The sign-in
+ * component calls these methods and renders feedback for its own attempts.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -34,7 +33,7 @@ export class AuthService {
 
   readonly status = signal<AuthStatus>('unknown');
   readonly user = signal<AuthUser | null>(null);
-  readonly busy = signal(false);
+  private busy = false;
   readonly error = signal<string | null>(null);
 
   readonly signedIn = computed(() => this.status() === 'signed-in');
@@ -54,9 +53,11 @@ export class AuthService {
     void this.auth().catch(() => this.status.set('signed-out'));
   }
 
-  async signInWithGoogle(): Promise<void> {
+  async signInWithGoogle(signal: AbortSignal): Promise<void> {
     await this.attempt(async (auth) => {
       const { GoogleAuthProvider, signInWithRedirect } = await import('firebase/auth');
+      await auth.authStateReady();
+      signal.throwIfAborted();
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       // Redirect rather than popup: the fleet's Safari/iOS finding is that a
@@ -66,9 +67,15 @@ export class AuthService {
     });
   }
 
-  async signUpWithEmail(email: string, password: string, displayName?: string): Promise<boolean> {
+  async signUpWithEmail(
+    email: string,
+    password: string,
+    displayName: string | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
     return this.attempt(async (auth) => {
       const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+      signal.throwIfAborted();
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       if (displayName?.trim()) {
         await updateProfile(credential.user, { displayName: displayName.trim() });
@@ -77,44 +84,43 @@ export class AuthService {
     });
   }
 
-  async signInWithEmail(email: string, password: string): Promise<boolean> {
+  async signInWithEmail(email: string, password: string, signal: AbortSignal): Promise<void> {
     return this.attempt(async (auth) => {
       const { signInWithEmailAndPassword } = await import('firebase/auth');
+      signal.throwIfAborted();
       const credential = await signInWithEmailAndPassword(auth, email, password);
       this.publish(credential.user);
     });
   }
 
-  async sendResetEmail(email: string): Promise<boolean> {
+  async sendResetEmail(email: string, signal: AbortSignal): Promise<void> {
     return this.attempt(async (auth) => {
       const { sendPasswordResetEmail } = await import('firebase/auth');
+      signal.throwIfAborted();
       await sendPasswordResetEmail(auth, email);
     });
   }
 
   async signOut(): Promise<void> {
-    await this.attempt(async (auth) => {
-      const { signOut } = await import('firebase/auth');
-      await signOut(auth);
-      this.publish(null);
-    });
+    try {
+      await this.attempt(async (auth) => {
+        const { signOut } = await import('firebase/auth');
+        await signOut(auth);
+        this.publish(null);
+      });
+    } catch (err) {
+      this.error.set(readableAuthError(err));
+    }
   }
 
-  clearError(): void {
-    this.error.set(null);
-  }
-
-  private async attempt(fn: (auth: Auth) => Promise<void>): Promise<boolean> {
-    this.busy.set(true);
+  private async attempt(fn: (auth: Auth) => Promise<void>): Promise<void> {
+    if (this.busy) throw new Error('An authentication attempt is still in progress.');
+    this.busy = true;
     this.error.set(null);
     try {
       await fn(await this.auth());
-      return true;
-    } catch (err) {
-      this.error.set(readableAuthError(err));
-      return false;
     } finally {
-      this.busy.set(false);
+      this.busy = false;
     }
   }
 
