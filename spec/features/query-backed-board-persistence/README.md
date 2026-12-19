@@ -1,11 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
 # Feature: Query-backed board persistence and sharing
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=explore) | [Edit](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=edit) | [Ask question](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=ask) | [Request change](https://specscore.studio/app/github.com/sneat-co/dashboardius/spec/features/query-backed-board-persistence?op=request-change) |
 **Status:** Draft
 **Source Ideas:** —
 
@@ -144,4 +144,4 @@ Dashboardius presentation state MAY wrap a canonical board with view-only row ke
 - What conflict and merge behavior should DataTug expose when two authors save the same board revision? This does not block a single-author milestone, but the API must reject silent overwrites before colleague editing is enabled.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
