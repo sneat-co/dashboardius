@@ -31,7 +31,7 @@
     "@angular/ssr": "22.3.2",
     "@primeuix/themes": "3.1.1",
     "@sneat/auth-ui": "0.27.64",
-    "ag-grid-community": "36.3.0",
+    "ag-grid-community": "37.0.0",
     "chart.js": "4.6.3",
     "firebase": "12.19.0",
     "primeng": "22.1.6",
@@ -44,12 +44,12 @@
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@playwright/test": "1.66.1",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "@types/tabulator-tables": "6.3.7",
-    "jsdom": "28.1.0",
+    "jsdom": "31.3.0",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "wrangler": "4.176.0"
   }
 }
