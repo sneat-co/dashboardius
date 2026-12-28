@@ -20,7 +20,7 @@
     "prebuild": "node scripts/write-primeui-license.mjs"
   },
   "dependencies": {
-    "@angular/cdk": "22.3.4",
+    "@angular/cdk": "22.3.5",
     "@angular/common": "22.3.4",
     "@angular/compiler": "22.3.4",
     "@angular/core": "22.3.4",
@@ -32,7 +32,7 @@
     "@primeuix/themes": "3.1.1",
     "@sneat/auth-ui": "0.27.64",
     "ag-grid-community": "37.0.0",
-    "chart.js": "4.6.3",
+    "chart.js": "4.6.4",
     "firebase": "12.19.0",
     "primeng": "22.1.6",
     "rxjs": "7.8.2",
@@ -50,6 +50,6 @@
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   }
 }
